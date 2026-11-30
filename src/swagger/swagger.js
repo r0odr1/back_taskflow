@@ -275,6 +275,39 @@ export const swaggerDocument = {
           500: { description: 'Error interno del servidor.', },
         },
       },
+
+      put: {
+        tags: ['Autenticación'],
+        summary: 'Actualizar el perfil autenticado',
+        description: 'Permite modificar el nombre del usuario autenticado.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['nombre'],
+                properties: {
+                  nombre: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 100,
+                    example: 'Usuario Actualizado',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Perfil actualizado correctamente.' },
+          400: { description: 'Nombre inválido.' },
+          401: { description: 'Autenticación requerida.' },
+          404: { description: 'Usuario no encontrado.' },
+          500: { description: 'Error interno del servidor.' },
+        },
+      },
     },
 
     '/api/proyectos': {

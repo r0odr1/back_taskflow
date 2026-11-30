@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { registerUser, loginUser } from '../services/authService.js';
 
+import { pool } from '../config/db.js';
+
 /**
  * Valida la solicitud y registra un nuevo usuario.
  *
@@ -137,4 +139,60 @@ export const getProfile = (req, res) => {
     message: 'Perfil obtenido correctamente.',
     data: req.user,
   });
+};
+
+/**
+ * Actualiza el nombre del usuario autenticado.
+ *
+ * @route PUT /api/auth/me
+ * @access Privado
+ */
+export const updateProfile = async (req, res) => {
+  try {
+    const { nombre } = req.body ?? {};
+
+    if (typeof nombre !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'El nombre es obligatorio.',
+      });
+    }
+
+    const cleanName = nombre.trim();
+
+    if (!cleanName || cleanName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'El nombre debe tener entre 1 y 100 caracteres.',
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE usuarios
+       SET nombre = $1
+       WHERE id = $2
+       RETURNING id, nombre, email, rol`,
+      [cleanName, req.user.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Perfil actualizado correctamente.',
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error('Error al actualizar perfil:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'No se pudo actualizar el perfil.',
+    });
+  }
 };

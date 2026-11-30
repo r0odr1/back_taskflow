@@ -35,6 +35,7 @@ npm run dev
 - `POST /api/auth/register` - Registra un usuario nuevo.
 - `POST /api/auth/login` - Inicia sesión y genera un JWT.
 - `GET /api/auth/me` - Consulta el perfil del usuario autenticado.
+- `PUT /api/auth/me` - Actualiza el nombre del usuario autenticado.
 
 - `POST /api/proyectos` - Crea proyectos del usuario autenticado.
 - `GET /api/proyectos` - Lista los proyectos accesibles del usuario.
