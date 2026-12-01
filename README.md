@@ -49,6 +49,38 @@ npm run dev
 - `PUT /api/tareas/:id` - Actualiza tareas de proyectos propios.
 - `DELETE /api/tareas/:id` - Elimina tareas de proyectos propios.
 
+## Gestión de colaboradores
+
+TaskFlow permite compartir proyectos con usuarios registrados.
+
+### Endpoints
+
+- `GET /api/proyectos/:id/miembros`: consulta los integrantes.
+- `POST /api/proyectos/:id/miembros`: agrega un colaborador por correo.
+- `DELETE /api/proyectos/:id/miembros/:usuarioId`: retira un colaborador.
+
+### Reglas de autorización
+
+- Todas las solicitudes requieren autenticación JWT.
+- Solo el propietario puede agregar y retirar colaboradores.
+- El propietario no puede retirarse a sí mismo.
+- No se permiten integrantes duplicados.
+- Un colaborador puede consultar los proyectos y tareas
+  a los que tiene acceso.
+- La edición y eliminación del proyecto continúa reservada
+  al propietario.
+- La administración de tareas continúa reservada al propietario.
+
+### Base de datos
+
+Se utiliza la tabla existente `miembros_proyecto`.
+Esta funcionalidad no requiere cambios de esquema.
+
+### Alcance
+
+Los colaboradores deben tener una cuenta registrada.
+Las invitaciones por correo y los permisos individuales sobre tareas se contemplan para fases posteriores.
+
 ## Base de datos
 
 El esquema se encuentra en `database/schema.sql`

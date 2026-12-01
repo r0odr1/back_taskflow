@@ -550,6 +550,105 @@ export const swaggerDocument = {
       },
     },
 
+    '/api/proyectos/{id}/miembros': {
+      get: {
+        tags: ['Colaboradores'],
+        summary: 'Consultar colaboradores de un proyecto',
+        description:
+          'Disponible para el propietario y los miembros del proyecto.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+        ],
+        responses: {
+          200: { description: 'Colaboradores obtenidos correctamente.', },
+          400: { description: 'ID de proyecto inválido.' },
+          401: { description: 'Autenticación requerida.' },
+          404: { description: 'Proyecto no encontrado o sin acceso.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+
+      post: {
+        tags: ['Colaboradores'],
+        summary: 'Agregar colaborador al proyecto',
+        description: 'Solo el propietario puede agregar usuarios registrados.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    format: 'email',
+                    maxLength: 150,
+                    example: 'colaborador@ejemplo.com',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Colaborador agregado.' },
+          400: { description: 'Datos inválidos.' },
+          401: { description: 'Autenticación requerida.' },
+          403: { description: 'No es propietario del proyecto.' },
+          404: { description: 'Proyecto o usuario no encontrado.' },
+          409: { description: 'El usuario ya pertenece al proyecto.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+    },
+
+    '/api/proyectos/{id}/miembros/{usuarioId}': {
+      delete: {
+        tags: ['Colaboradores'],
+        summary: 'Retirar colaborador del proyecto',
+        description: 'Solo el propietario puede retirar colaboradores. No puede retirarse a sí mismo.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+          {
+            name: 'usuarioId',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+        ],
+        responses: {
+          200: { description: 'Colaborador retirado correctamente.' },
+          400: { description: 'Identificadores inválidos.' },
+          401: { description: 'Autenticación requerida.' },
+          403: { description: 'Operación no permitida.' },
+          404: { description: 'Proyecto o colaborador no encontrado.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+    },
+
     '/api/tareas': {
       post: {
         tags: ['Tareas'],
