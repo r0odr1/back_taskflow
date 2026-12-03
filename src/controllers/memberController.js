@@ -189,6 +189,7 @@ export const deleteMember = async (req, res) => {
       message: 'Colaborador retirado correctamente.',
       data: {
         usuario_id: removed.usuario_id,
+        tareas_desasignadas: removed.tareas_desasignadas,
       },
     });
   } catch (error) {
