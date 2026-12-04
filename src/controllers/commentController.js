@@ -23,13 +23,13 @@ export const listTaskComments = async (req, res) => {
 
     const taskId = Number(req.params.id);
 
-    const task = await getTaskById(taskId, req.user.id);
+    const task = await getTaskById(taskId, req.user.id, req.user.rol);
 
     if (!task) {
       return respondError(res, 404, 'Tarea no encontrada.');
     }
 
-    const comments = await getTaskComments(taskId, req.user.id);
+    const comments = await getTaskComments(taskId, req.user.id, req.user.rol);
 
     return res.status(200).json({
       success: true,
@@ -62,6 +62,7 @@ export const storeTaskComment = async (req, res) => {
     const comment = await createTaskComment(
       Number(req.params.id),
       req.user.id,
+      req.user.rol,
       contenido.trim()
     );
 
@@ -94,7 +95,7 @@ export const removeTaskComment = async (req, res) => {
     const taskId = Number(req.params.id);
     const commentId = Number(req.params.comentarioId);
 
-    const task = await getTaskById(taskId, req.user.id);
+    const task = await getTaskById(taskId, req.user.id, req.user.rol);
 
     if (!task) {
       return respondError(res, 404, 'Tarea no encontrada.');
@@ -103,7 +104,8 @@ export const removeTaskComment = async (req, res) => {
     const removed = await deleteTaskComment(
       taskId,
       commentId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!removed) {

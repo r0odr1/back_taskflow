@@ -1,10 +1,16 @@
 import { pool } from '../config/db.js';
 
 /**
- * Consulta los comentarios de una tarea accesible.
- * Incluye el nombre del autor.
+ * Consulta los comentarios de una tarea.
+ *
+ * ADMIN: cualquier tarea.
+ * USER: tareas de proyectos accesibles.
  */
-export const getTaskComments = async (taskId, userId) => {
+export const getTaskComments = async (
+  taskId,
+  userId,
+  userRole = 'USER'
+) => {
   const result = await pool.query(
     `SELECT
        c.id,
@@ -19,7 +25,8 @@ export const getTaskComments = async (taskId, userId) => {
      INNER JOIN usuarios u ON u.id = c.usuario_id
      WHERE t.id = $1
        AND (
-         p.propietario_id = $2
+         $3 = 'ADMIN'
+         OR p.propietario_id = $2
          OR EXISTS (
            SELECT 1
            FROM miembros_proyecto mp
@@ -28,19 +35,22 @@ export const getTaskComments = async (taskId, userId) => {
          )
        )
      ORDER BY c.created_at ASC, c.id ASC`,
-    [taskId, userId]
+    [taskId, userId, userRole]
   );
 
   return result.rows;
 };
 
 /**
- * Registra un comentario si el usuario tiene acceso
- * al proyecto de la tarea.
+ * Publica un comentario.
+ *
+ * ADMIN puede comentar cualquier tarea.
+ * USER debe tener acceso al proyecto.
  */
 export const createTaskComment = async (
   taskId,
   userId,
+  userRole,
   contenido
 ) => {
   const result = await pool.query(
@@ -50,12 +60,14 @@ export const createTaskComment = async (
          usuario_id,
          contenido
        )
-       SELECT t.id, $2, $3
+       SELECT t.id, $2, $4
        FROM tareas t
-       INNER JOIN proyectos p ON p.id = t.proyecto_id
+       INNER JOIN proyectos p
+         ON p.id = t.proyecto_id
        WHERE t.id = $1
          AND (
-           p.propietario_id = $2
+           $3 = 'ADMIN'
+           OR p.propietario_id = $2
            OR EXISTS (
              SELECT 1
              FROM miembros_proyecto mp
@@ -73,41 +85,54 @@ export const createTaskComment = async (
        c.contenido,
        c.created_at
      FROM nuevo_comentario c
-     INNER JOIN usuarios u ON u.id = c.usuario_id`,
-    [taskId, userId, contenido]
+     INNER JOIN usuarios u
+       ON u.id = c.usuario_id`,
+    [taskId, userId, userRole, contenido]
   );
 
   return result.rows[0] ?? null;
 };
 
 /**
- * Elimina un comentario solo si pertenece a su autor
- * y este conserva acceso al proyecto.
+ * Elimina un comentario.
+ *
+ * ADMIN puede moderar cualquier comentario.
+ * USER solo puede eliminar comentarios propios
+ * en proyectos a los que conserva acceso.
  */
 export const deleteTaskComment = async (
   taskId,
   commentId,
-  userId
+  userId,
+  userRole = 'USER'
 ) => {
   const result = await pool.query(
     `DELETE FROM comentarios_tarea c
      USING tareas t, proyectos p
      WHERE c.id = $2
        AND c.tarea_id = $1
-       AND c.usuario_id = $3
        AND t.id = c.tarea_id
        AND p.id = t.proyecto_id
        AND (
-         p.propietario_id = $3
-         OR EXISTS (
-           SELECT 1
-           FROM miembros_proyecto mp
-           WHERE mp.proyecto_id = p.id
-             AND mp.usuario_id = $3
+         $4 = 'ADMIN'
+         OR (
+           c.usuario_id = $3
+           AND (
+             p.propietario_id = $3
+             OR EXISTS (
+               SELECT 1
+               FROM miembros_proyecto mp
+               WHERE mp.proyecto_id = p.id
+                 AND mp.usuario_id = $3
+             )
+           )
          )
        )
-     RETURNING c.id, c.tarea_id`,
-    [taskId, commentId, userId]
+     RETURNING
+       c.id,
+       c.tarea_id,
+       c.usuario_id`,
+    [taskId, commentId, userId, userRole]
   );
 
   return result.rows[0] ?? null;
