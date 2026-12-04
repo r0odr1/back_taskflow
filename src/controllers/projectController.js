@@ -108,7 +108,7 @@ export const listProjects = async (req, res) => {
  */
 export const showProject = async (req, res) => {
   try {
-    const projectId = Number(req.params.id, req.user.rol);
+    const projectId = Number(req.params.id);
 
     if (!Number.isSafeInteger(projectId) || projectId <= 0) {
       return res.status(400).json({
@@ -119,7 +119,8 @@ export const showProject = async (req, res) => {
 
     const project = await getProjectById(
       projectId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!project) {
