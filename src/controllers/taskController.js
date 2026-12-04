@@ -17,7 +17,7 @@ export const storeTask = async (req, res) => {
       });
     }
 
-    const task = await createTask(data, req.user.id);
+    const task = await createTask(data, req.user.id, req.user.rol);
 
     if (!task) {
       return res.status(404).json({
@@ -62,7 +62,7 @@ export const listTasks = async (req, res) => {
       }
     }
 
-    const tasks = await getUserTasks(req.user.id, projectId);
+    const tasks = await getUserTasks(req.user.id, projectId, req.user.rol);
 
     return res.status(200).json({
       success: true,
@@ -95,7 +95,7 @@ export const showTask = async (req, res) => {
       });
     }
 
-    const task = await getTaskById(taskId, req.user.id);
+    const task = await getTaskById(taskId, req.user.id, req.user.rol);
 
     if (!task) {
       return res.status(404).json({
@@ -147,7 +147,8 @@ export const editTask = async (req, res) => {
     const task = await updateTask(
       taskId,
       req.user.id,
-      data
+      req.user.rol,
+      data,
     );
 
     if (!task) {
@@ -190,7 +191,8 @@ export const removeTask = async (req, res) => {
 
     const task = await deleteTask(
       taskId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!task) {
@@ -246,6 +248,7 @@ export const changeTaskStatus = async (req, res) => {
     const task = await updateTaskStatus(
       Number(rawId),
       req.user.id,
+      req.user.rol,
       body.estado
     );
 

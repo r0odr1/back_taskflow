@@ -8,7 +8,7 @@ import { pool } from '../config/db.js';
  * @param {number} userId
  * @returns {Promise<object|null>}
  */
-export const createTask = async (data, userId) => {
+export const createTask = async (data, userId, userRole) => {
   const {
     titulo,
     descripcion,
@@ -34,7 +34,10 @@ export const createTask = async (data, userId) => {
       $6::integer
     FROM proyectos p
     WHERE p.id = $7
-      AND p.propietario_id = $8
+      AND (
+        p.propietario_id = $8
+        OR $9 = 'ADMIN'
+      )
       AND (
         $6::integer IS NULL
         OR EXISTS (
@@ -56,29 +59,38 @@ export const createTask = async (data, userId) => {
     asignado_id,
     proyecto_id,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
 };
 
 /**
- * Lista tareas de los proyectos accesibles al usuario.
+ * Lista tareas según el rol del usuario.
+ * ADMIN consulta todas.
+ * USER consulta únicamente las accesibles.
  *
  * @param {number} userId
  * @param {number|null} projectId
  * @returns {Promise<object[]>}
  */
-export const getUserTasks = async (userId, projectId = null) => {
+export const getUserTasks = async (
+  userId,
+  projectId = null,
+  userRole = 'USER'
+) => {
   const query = `
     SELECT
       t.*,
+      p.propietario_id,
       p.nombre AS proyecto,
       u.nombre AS asignado
     FROM tareas t
     INNER JOIN proyectos p ON p.id = t.proyecto_id
     LEFT JOIN usuarios u ON u.id = t.asignado_id
     WHERE (
-      p.propietario_id = $1
+      $3 = 'ADMIN'
+      OR p.propietario_id = $1
       OR EXISTS (
         SELECT 1
         FROM miembros_proyecto mp
@@ -86,26 +98,34 @@ export const getUserTasks = async (userId, projectId = null) => {
           AND mp.usuario_id = $1
       )
     )
-    AND ($2::integer IS NULL OR t.proyecto_id = $2)
+    AND (
+      $2::integer IS NULL
+      OR t.proyecto_id = $2
+    )
     ORDER BY t.created_at DESC, t.id DESC
   `;
 
   const result = await pool.query(query, [
     userId,
     projectId,
+    userRole,
   ]);
 
   return result.rows;
 };
 
 /**
- * Consulta una tarea si el usuario tiene acceso al proyecto.
+ * Consulta una tarea según los permisos del usuario.
  *
  * @param {number} taskId
  * @param {number} userId
  * @returns {Promise<object|null>}
  */
-export const getTaskById = async (taskId, userId) => {
+export const getTaskById = async (
+  taskId,
+  userId,
+  userRole = 'USER'
+) => {
   const query = `
     SELECT
       t.*,
@@ -117,7 +137,8 @@ export const getTaskById = async (taskId, userId) => {
     LEFT JOIN usuarios u ON u.id = t.asignado_id
     WHERE t.id = $1
       AND (
-        p.propietario_id = $2
+        $3 = 'ADMIN'
+        OR p.propietario_id = $2
         OR EXISTS (
           SELECT 1
           FROM miembros_proyecto mp
@@ -130,20 +151,30 @@ export const getTaskById = async (taskId, userId) => {
   const result = await pool.query(query, [
     taskId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
 };
 
 /**
- * Actualiza una tarea si el usuario administra su proyecto.
+ * Actualiza una tarea.
+ * ADMIN puede actualizar cualquier tarea.
+ * USER solamente las de proyectos propios.
+ *
+ * El responsable debe pertenecer al proyecto.
  *
  * @param {number} taskId
  * @param {number} userId
  * @param {object} data
  * @returns {Promise<object|null>}
  */
-export const updateTask = async (taskId, userId, data) => {
+export const updateTask = async (
+  taskId,
+  userId,
+  userRole,
+  data
+) => {
   const {
     titulo,
     descripcion,
@@ -164,7 +195,10 @@ export const updateTask = async (taskId, userId, data) => {
     FROM proyectos p
     WHERE t.id = $7
       AND t.proyecto_id = p.id
-      AND p.propietario_id = $8
+      AND (
+        p.propietario_id = $8
+        OR $9 = 'ADMIN'
+      )
       AND (
         $6::integer IS NULL
         OR EXISTS (
@@ -186,31 +220,42 @@ export const updateTask = async (taskId, userId, data) => {
     asignado_id,
     taskId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
 };
 
 /**
- * Elimina una tarea si el usuario administra su proyecto.
+ * Elimina una tarea.
+ * ADMIN puede eliminar cualquiera.
+ * USER solamente las de proyectos propios.
  *
  * @param {number} taskId
  * @param {number} userId
  * @returns {Promise<object|null>}
  */
-export const deleteTask = async (taskId, userId) => {
+export const deleteTask = async (
+  taskId,
+  userId,
+  userRole
+) => {
   const query = `
     DELETE FROM tareas t
     USING proyectos p
     WHERE t.id = $1
       AND t.proyecto_id = p.id
-      AND p.propietario_id = $2
+      AND (
+        p.propietario_id = $2
+        OR $3 = 'ADMIN'
+      )
     RETURNING t.id, t.titulo
   `;
 
   const result = await pool.query(query, [
     taskId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
@@ -219,10 +264,11 @@ export const deleteTask = async (taskId, userId) => {
 /**
  * Actualiza únicamente el estado de una tarea.
  *
- * Puede hacerlo:
- * - El propietario del proyecto.
- * - El responsable asignado, si continúa siendo miembro.
- *
+ * Permitido para:
+ * - ADMIN.
+ * - Propietario del proyecto.
+ * - Responsable asignado que siga siendo miembro.
+ * 
  * @param {number} taskId
  * @param {number} userId
  * @param {string} estado
@@ -231,6 +277,7 @@ export const deleteTask = async (taskId, userId) => {
 export const updateTaskStatus = async (
   taskId,
   userId,
+  userRole,
   estado
 ) => {
   const query = `
@@ -240,7 +287,8 @@ export const updateTaskStatus = async (
     WHERE t.id = $2
       AND t.proyecto_id = p.id
       AND (
-        p.propietario_id = $3
+        $4 = 'ADMIN'
+        OR p.propietario_id = $3
         OR (
           t.asignado_id = $3
           AND EXISTS (
@@ -262,6 +310,7 @@ export const updateTaskStatus = async (
     estado,
     taskId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
