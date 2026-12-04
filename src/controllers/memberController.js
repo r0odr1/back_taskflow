@@ -27,7 +27,8 @@ export const listMembers = async (req, res) => {
 
     const access = await getProjectAccess(
       projectId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!access) {
@@ -67,14 +68,15 @@ export const storeMember = async (req, res) => {
 
     const access = await getProjectAccess(
       projectId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!access) {
       return respondError(res, 404, 'Proyecto no encontrado.');
     }
 
-    if (!access.es_propietario) {
+    if (!access.es_propietario && req.user.rol !== 'ADMIN') {
       return respondError(
         res,
         403,
@@ -89,8 +91,17 @@ export const storeMember = async (req, res) => {
     const result = await addProjectMember(
       projectId,
       req.user.id,
+      req.user.rol,
       email.trim().toLowerCase()
     );
+
+    if (result.status === 'NOT_ALLOWED') {
+      return respondError(
+        res,
+        403,
+        'No tienes permiso para agregar colaboradores.'
+      );
+    }
 
     if (result.status === 'USER_NOT_FOUND') {
       return respondError(
@@ -147,18 +158,19 @@ export const deleteMember = async (req, res) => {
 
     const access = await getProjectAccess(
       projectId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!access) {
       return respondError(res, 404, 'Proyecto no encontrado.');
     }
 
-    if (!access.es_propietario) {
+    if (!access.es_propietario && req.user.rol !== 'ADMIN') {
       return respondError(
         res,
         403,
-        'Solo el propietario puede retirar colaboradores.'
+        'No tienes permiso para retirar colaboradores.'
       );
     }
 
@@ -173,10 +185,27 @@ export const deleteMember = async (req, res) => {
     const removed = await removeProjectMember(
       projectId,
       req.user.id,
+      req.user.rol,
       memberId
     );
 
-    if (!removed) {
+    if (removed.status === 'NOT_ALLOWED') {
+      return respondError(
+        res,
+        403,
+        'No tienes permiso para retirar colaboradores.'
+      );
+    }
+
+    if (removed.status === 'OWNER') {
+      return respondError(
+        res,
+        403,
+        'No se puede retirar al propietario del proyecto.'
+      );
+    }
+
+    if (removed.status === 'MEMBER_NOT_FOUND') {
       return respondError(
         res,
         404,

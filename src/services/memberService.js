@@ -1,17 +1,28 @@
 import { pool } from '../config/db.js';
 
 /**
- * Comprueba el acceso del usuario al proyecto.
- * No devuelve información de proyectos ajenos.
+ * Consulta el acceso de un usuario a un proyecto.
+ *
+ * ADMIN: cualquier proyecto.
+ * USER: proyectos propios o compartidos.
+ *
+ * es_propietario representa la propiedad real.
  */
-export const getProjectAccess = async (projectId, userId) => {
+export const getProjectAccess = async (
+  projectId,
+  userId,
+  userRole = 'USER'
+) => {
   const result = await pool.query(
-    `SELECT p.id, p.propietario_id,
-            (p.propietario_id = $2) AS es_propietario
+    `SELECT
+       p.id,
+       p.propietario_id,
+       (p.propietario_id = $2) AS es_propietario
      FROM proyectos p
      WHERE p.id = $1
        AND (
-         p.propietario_id = $2
+         $3 = 'ADMIN'
+         OR p.propietario_id = $2
          OR EXISTS (
            SELECT 1
            FROM miembros_proyecto mp
@@ -19,7 +30,7 @@ export const getProjectAccess = async (projectId, userId) => {
              AND mp.usuario_id = $2
          )
        )`,
-    [projectId, userId]
+    [projectId, userId, userRole]
   );
 
   return result.rows[0] ?? null;
@@ -50,12 +61,15 @@ export const getProjectMembers = async (projectId) => {
 };
 
 /**
- * Incorpora una cuenta registrada al proyecto.
- * El INSERT comprueba nuevamente la propiedad.
+ * Agrega un colaborador a un proyecto.
+ *
+ * ADMIN: cualquier proyecto.
+ * USER: únicamente proyectos propios.
  */
 export const addProjectMember = async (
   projectId,
-  ownerId,
+  userId,
+  userRole,
   email
 ) => {
   const userResult = await pool.query(
@@ -71,19 +85,43 @@ export const addProjectMember = async (
     return { status: 'USER_NOT_FOUND' };
   }
 
+  const projectResult = await pool.query(
+    `SELECT propietario_id
+     FROM proyectos
+     WHERE id = $1
+       AND (
+         propietario_id = $2
+         OR $3 = 'ADMIN'
+       )`,
+    [projectId, userId, userRole]
+  );
+
+  if (projectResult.rowCount === 0) {
+    return { status: 'NOT_ALLOWED' };
+  }
+
+  const ownerId = projectResult.rows[0].propietario_id;
+
   if (user.id === ownerId) {
     return { status: 'OWNER' };
   }
 
   const result = await pool.query(
-    `INSERT INTO miembros_proyecto (proyecto_id, usuario_id)
-     SELECT p.id, $3
+    `INSERT INTO miembros_proyecto (
+       proyecto_id,
+       usuario_id
+     )
+     SELECT p.id, $4
      FROM proyectos p
      WHERE p.id = $1
-       AND p.propietario_id = $2
-     ON CONFLICT (proyecto_id, usuario_id) DO NOTHING
+       AND (
+         p.propietario_id = $2
+         OR $3 = 'ADMIN'
+       )
+     ON CONFLICT (proyecto_id, usuario_id)
+     DO NOTHING
      RETURNING proyecto_id, usuario_id`,
-    [projectId, ownerId, user.id]
+    [projectId, userId, userRole, user.id]
   );
 
   if (result.rowCount === 0) {
@@ -100,15 +138,18 @@ export const addProjectMember = async (
 };
 
 /**
- * Retira a un colaborador y desasigna sus tareas.
+ * Retira un colaborador de un proyecto.
  *
- * Ambas operaciones se realizan en una transacción para evitar cambios parciales en la base de datos.
+ * ADMIN: cualquier proyecto.
+ * USER: únicamente proyectos propios.
  *
- * Solo el propietario puede ejecutar esta operación.
+ * Nunca permite retirar al propietario actual.
+ * Las tareas asignadas al colaborador quedan sin responsable.
  */
 export const removeProjectMember = async (
   projectId,
-  ownerId,
+  userId,
+  userRole,
   memberId
 ) => {
   const client = await pool.connect();
@@ -116,29 +157,33 @@ export const removeProjectMember = async (
   try {
     await client.query('BEGIN');
 
-    // Comprueba la propiedad y bloquea el proyecto
-    // mientras se realiza la operación.
+    // Bloquea el proyecto y verifica permisos.
     const projectResult = await client.query(
       `SELECT id, propietario_id
        FROM proyectos
        WHERE id = $1
-         AND propietario_id = $2
+         AND (
+           propietario_id = $2
+           OR $3 = 'ADMIN'
+         )
        FOR UPDATE`,
-      [projectId, ownerId]
+      [projectId, userId, userRole]
     );
 
     if (projectResult.rowCount === 0) {
       await client.query('ROLLBACK');
-      return null;
+      return { status: 'NOT_ALLOWED' };
     }
 
-    // Nunca se permite retirar al propietario.
+    const ownerId = projectResult.rows[0].propietario_id;
+
+    // El propietario no se retira mediante esta operación.
     if (memberId === ownerId) {
       await client.query('ROLLBACK');
-      return null;
+      return { status: 'OWNER' };
     }
 
-    // Comprueba que el colaborador pertenece al proyecto.
+    // Comprueba que el usuario pertenece al proyecto.
     const memberResult = await client.query(
       `SELECT usuario_id
        FROM miembros_proyecto
@@ -150,10 +195,10 @@ export const removeProjectMember = async (
 
     if (memberResult.rowCount === 0) {
       await client.query('ROLLBACK');
-      return null;
+      return { status: 'MEMBER_NOT_FOUND' };
     }
 
-    // Retira la asignación de las tareas del colaborador.
+    // Desasigna las tareas del colaborador.
     const tasksResult = await client.query(
       `UPDATE tareas
        SET asignado_id = NULL
@@ -163,7 +208,7 @@ export const removeProjectMember = async (
       [projectId, memberId]
     );
 
-    // Elimina la membresía.
+    // Elimina la relación con el proyecto.
     const result = await client.query(
       `DELETE FROM miembros_proyecto
        WHERE proyecto_id = $1
@@ -175,6 +220,7 @@ export const removeProjectMember = async (
     await client.query('COMMIT');
 
     return {
+      status: 'REMOVED',
       usuario_id: result.rows[0].usuario_id,
       tareas_desasignadas: tasksResult.rowCount,
     };
