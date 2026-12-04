@@ -784,5 +784,100 @@ export const swaggerDocument = {
         },
       },
     },
+
+    '/api/tareas/{id}/comentarios': {
+      get: {
+        tags: ['Comentarios'],
+        summary: 'Consultar comentarios de una tarea',
+        description: 'Disponible para el propietario y los miembros del proyecto.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+        ],
+        responses: {
+          200: { description: 'Comentarios obtenidos correctamente.' },
+          400: { description: 'ID de tarea inválido.' },
+          401: { description: 'Autenticación requerida.' },
+          404: { description: 'Tarea inexistente o sin acceso.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+
+      post: {
+        tags: ['Comentarios'],
+        summary: 'Publicar comentario en una tarea',
+        description: 'El usuario debe pertenecer al proyecto de la tarea.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['contenido'],
+                properties: {
+                  contenido: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 2000,
+                    example: 'Finalicé la implementación y comenzaré las pruebas.',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Comentario publicado.' },
+          400: { description: 'Datos inválidos.' },
+          401: { description: 'Autenticación requerida.' },
+          404: { description: 'Tarea inexistente o sin acceso.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+    },
+
+    '/api/tareas/{id}/comentarios/{comentarioId}': {
+      delete: {
+        tags: ['Comentarios'],
+        summary: 'Eliminar comentario propio',
+        description: 'El usuario solo puede eliminar comentarios escritos por él.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+          {
+            name: 'comentarioId',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 1 },
+          },
+        ],
+        responses: {
+          200: { description: 'Comentario eliminado.' },
+          400: { description: 'Identificador inválido.' },
+          401: { description: 'Autenticación requerida.' },
+          404: { description: 'Comentario inexistente o sin permiso.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+    },
   },
 };
