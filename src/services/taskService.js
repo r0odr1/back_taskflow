@@ -111,7 +111,7 @@ export const getTaskById = async (taskId, userId) => {
       t.*,
       p.propietario_id,
       p.nombre AS proyecto,
-      u.nombre AS asignado,
+      u.nombre AS asignado
     FROM tareas t
     INNER JOIN proyectos p ON p.id = t.proyecto_id
     LEFT JOIN usuarios u ON u.id = t.asignado_id
