@@ -84,7 +84,7 @@ export const storeProject = async (req, res) => {
  */
 export const listProjects = async (req, res) => {
   try {
-    const projects = await getUserProjects(req.user.id);
+    const projects = await getUserProjects(req.user.id, req.user.rol);
 
     return res.status(200).json({
       success: true,
@@ -108,7 +108,7 @@ export const listProjects = async (req, res) => {
  */
 export const showProject = async (req, res) => {
   try {
-    const projectId = Number(req.params.id);
+    const projectId = Number(req.params.id, req.user.rol);
 
     if (!Number.isSafeInteger(projectId) || projectId <= 0) {
       return res.status(400).json({
@@ -204,7 +204,7 @@ export const editProject = async (req, res) => {
       });
     }
 
-    const project = await updateProject(projectId, req.user.id, {
+    const project = await updateProject(projectId, req.user.id, req.user.rol, {
       nombre: nombre.trim(),
       descripcion: descripcion?.trim() || null,
       fecha_inicio: fecha_inicio || null,
@@ -251,7 +251,8 @@ export const removeProject = async (req, res) => {
 
     const project = await deleteProject(
       projectId,
-      req.user.id
+      req.user.id,
+      req.user.rol
     );
 
     if (!project) {

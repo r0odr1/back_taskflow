@@ -56,14 +56,15 @@ export const createProject = async (data) => {
   }
 };
 
-
 /**
- * Consulta los proyectos asociados a un usuario.
+ * Consulta proyectos según el rol del usuario.
+ * ADMIN: todos los proyectos.
+ * USER: propios y compartidos.
  *
  * @param {number} userId - ID del usuario autenticado.
  * @returns {Promise<object[]>} Proyectos accesibles.
  */
-export const getUserProjects = async (userId) => {
+export const getUserProjects = async (userId, userRole) => {
   const query = `
     SELECT
       p.id,
@@ -81,9 +82,9 @@ export const getUserProjects = async (userId) => {
           AND mp.usuario_id = $1
       ) AS es_miembro
     FROM proyectos p
-    INNER JOIN usuarios u
-      ON u.id = p.propietario_id
-    WHERE p.propietario_id = $1
+    INNER JOIN usuarios u ON u.id = p.propietario_id
+    WHERE $2 = 'ADMIN'
+       OR p.propietario_id = $1
        OR EXISTS (
          SELECT 1
          FROM miembros_proyecto mp
@@ -93,19 +94,27 @@ export const getUserProjects = async (userId) => {
     ORDER BY p.created_at DESC, p.id DESC
   `;
 
-  const result = await pool.query(query, [userId]);
+  const result = await pool.query(query, [
+    userId,
+    userRole,
+  ]);
 
   return result.rows;
 };
 
 /**
- * Obtiene un proyecto si el usuario tiene acceso.
+ * Consulta un proyecto accesible al usuario.
+ * Los administradores pueden consultar cualquiera.
  *
  * @param {number} projectId - ID del proyecto.
  * @param {number} userId - ID del usuario autenticado.
  * @returns {Promise<object|null>} Proyecto encontrado o null.
  */
-export const getProjectById = async (projectId, userId) => {
+export const getProjectById = async (
+  projectId,
+  userId,
+  userRole
+) => {
   const query = `
     SELECT
       p.id,
@@ -118,11 +127,11 @@ export const getProjectById = async (projectId, userId) => {
       u.nombre AS propietario,
       (p.propietario_id = $2) AS es_propietario
     FROM proyectos p
-    INNER JOIN usuarios u
-      ON u.id = p.propietario_id
+    INNER JOIN usuarios u ON u.id = p.propietario_id
     WHERE p.id = $1
       AND (
-        p.propietario_id = $2
+        $3 = 'ADMIN'
+        OR p.propietario_id = $2
         OR EXISTS (
           SELECT 1
           FROM miembros_proyecto mp
@@ -135,6 +144,7 @@ export const getProjectById = async (projectId, userId) => {
   const result = await pool.query(query, [
     projectId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
@@ -142,14 +152,26 @@ export const getProjectById = async (projectId, userId) => {
 
 /**
  * Actualiza un proyecto si el usuario es su propietario.
+ * ADMIN puede actualizar cualquiera.
+ * USER solo puede actualizar proyectos propios.
  *
  * @param {number} projectId - ID del proyecto.
  * @param {number} userId - ID del propietario.
  * @param {object} data - Datos actualizados.
  * @returns {Promise<object|null>}
  */
-export const updateProject = async (projectId, userId, data) => {
-  const { nombre, descripcion, fecha_inicio, fecha_fin } = data;
+export const updateProject = async (
+  projectId,
+  userId,
+  userRole,
+  data
+) => {
+  const {
+    nombre,
+    descripcion,
+    fecha_inicio,
+    fecha_fin,
+  } = data;
 
   const query = `
     UPDATE proyectos
@@ -158,7 +180,10 @@ export const updateProject = async (projectId, userId, data) => {
         fecha_inicio = $3,
         fecha_fin = $4
     WHERE id = $5
-      AND propietario_id = $6
+      AND (
+        $7 = 'ADMIN'
+        OR propietario_id = $6
+      )
     RETURNING *
   `;
 
@@ -169,6 +194,7 @@ export const updateProject = async (projectId, userId, data) => {
     fecha_fin,
     projectId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
@@ -176,22 +202,32 @@ export const updateProject = async (projectId, userId, data) => {
 
 /**
  * Elimina un proyecto si pertenece al usuario.
+ * ADMIN puede eliminar cualquiera.
+ * USER solo puede eliminar los propios.
  *
  * @param {number} projectId - ID del proyecto.
  * @param {number} userId - ID del propietario.
  * @returns {Promise<object|null>} Proyecto eliminado o null.
  */
-export const deleteProject = async (projectId, userId) => {
+export const deleteProject = async (
+  projectId,
+  userId,
+  userRole
+) => {
   const query = `
     DELETE FROM proyectos
     WHERE id = $1
-      AND propietario_id = $2
+      AND (
+        $3 = 'ADMIN'
+        OR propietario_id = $2
+      )
     RETURNING id, nombre
   `;
 
   const result = await pool.query(query, [
     projectId,
     userId,
+    userRole,
   ]);
 
   return result.rows[0] ?? null;
