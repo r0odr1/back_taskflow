@@ -879,5 +879,56 @@ export const swaggerDocument = {
         },
       },
     },
+
+    '/api/tareas/{id}/estado': {
+      patch: {
+        tags: ['Tareas'],
+        summary: 'Actualizar el estado de una tarea',
+        description: 'Permite cambiar el estado al propietario del proyecto o al colaborador asignado.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'integer',
+              minimum: 1,
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['estado'],
+                additionalProperties: false,
+                properties: {
+                  estado: {
+                    type: 'string',
+                    enum: [
+                      'PENDIENTE',
+                      'EN_PROGRESO',
+                      'EN_REVISION',
+                      'COMPLETADA',
+                    ],
+                    example: 'EN_PROGRESO',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Estado actualizado correctamente.' },
+          400: { description: 'ID o estado inválido.' },
+          401: { description: 'Autenticación requerida.' },
+          404: { description: 'Tarea inexistente o sin permiso.' },
+          500: { description: 'Error interno del servidor.' },
+        },
+      },
+    },
   },
 };

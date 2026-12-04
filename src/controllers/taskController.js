@@ -1,4 +1,4 @@
-import { createTask, getUserTasks, getTaskById, updateTask, deleteTask } from '../services/taskService.js';
+import { createTask, getUserTasks, getTaskById, updateTask, deleteTask, updateTaskStatus } from '../services/taskService.js';
 import { validateTask } from '../utils/taskValidation.js';
 
 /**
@@ -212,5 +212,55 @@ export const removeTask = async (req, res) => {
       success: false,
       message: 'No se pudo eliminar la tarea.',
     });
+  }
+};
+
+/**
+ * Cambia el estado de una tarea.
+ *
+ * Disponible para el propietario del proyecto o el colaborador responsable de la tarea.
+ *
+ * @route PATCH /api/tareas/:id/estado
+ */
+export const changeTaskStatus = async (req, res) => {
+  try {
+    const rawId = req.params.id;
+
+    if (typeof rawId !== 'string' || !/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(Number(rawId))) {
+      return res.status(400).json({success: false, message: 'El ID de la tarea no es válido.' });
+    }
+
+    const body = req.body;
+
+    const allowedStatuses = [
+      'PENDIENTE',
+      'EN_PROGRESO',
+      'EN_REVISION',
+      'COMPLETADA',
+    ];
+
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || !allowedStatuses.includes(body.estado)) {
+      return res.status(400).json({success: false, message:'Debes enviar únicamente un estado válido.' });
+    }
+
+    const task = await updateTaskStatus(
+      Number(rawId),
+      req.user.id,
+      body.estado
+    );
+
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Tarea no encontrada o sin permiso para cambiar su estado.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Estado de la tarea actualizado correctamente.',
+      data: task,
+    });
+  } catch (error) {
+    console.error('Error al actualizar el estado:', error);
+
+    return res.status(500).json({ success: false, message: 'No se pudo actualizar el estado de la tarea.' });
   }
 };

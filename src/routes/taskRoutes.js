@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { authenticate } from '../middlewares/authMiddleware.js';
-import { storeTask, listTasks, showTask, editTask, removeTask } from '../controllers/taskController.js';
+import { storeTask, listTasks, showTask, editTask, removeTask, changeTaskStatus } from '../controllers/taskController.js';
 
 import { listTaskComments, storeTaskComment, removeTaskComment } from '../controllers/commentController.js';
 
@@ -9,6 +9,9 @@ const router = Router();
 
 // Protege todos los endpoints de tareas.
 router.use(authenticate);
+
+// Actualiza exclusivamente el estado de una tarea.
+router.patch('/:id/estado', changeTaskStatus);
 
 // Comentarios de tareas accesibles.
 router.get('/:id/comentarios', listTaskComments);

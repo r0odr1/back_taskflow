@@ -214,3 +214,54 @@ export const deleteTask = async (taskId, userId) => {
 
   return result.rows[0] ?? null;
 };
+
+/**
+ * Actualiza únicamente el estado de una tarea.
+ *
+ * Puede hacerlo:
+ * - El propietario del proyecto.
+ * - El responsable asignado, si continúa siendo miembro.
+ *
+ * @param {number} taskId
+ * @param {number} userId
+ * @param {string} estado
+ * @returns {Promise<object|null>}
+ */
+export const updateTaskStatus = async (
+  taskId,
+  userId,
+  estado
+) => {
+  const query = `
+    UPDATE tareas t
+    SET estado = $1
+    FROM proyectos p
+    WHERE t.id = $2
+      AND t.proyecto_id = p.id
+      AND (
+        p.propietario_id = $3
+        OR (
+          t.asignado_id = $3
+          AND EXISTS (
+            SELECT 1
+            FROM miembros_proyecto mp
+            WHERE mp.proyecto_id = p.id
+              AND mp.usuario_id = $3
+          )
+        )
+      )
+    RETURNING
+      t.id,
+      t.proyecto_id,
+      t.asignado_id,
+      t.estado
+  `;
+
+  const result = await pool.query(query, [
+    estado,
+    taskId,
+    userId,
+  ]);
+
+  return result.rows[0] ?? null;
+};
