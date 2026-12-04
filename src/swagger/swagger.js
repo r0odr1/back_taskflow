@@ -930,5 +930,53 @@ export const swaggerDocument = {
         },
       },
     },
+    '/api/admin/proyectos/{id}/propietario': {
+      patch: {
+        tags: ['Administración'],
+        summary: 'Transferir propietario de un proyecto',
+        description:
+          'Operación exclusiva del administrador global. Conserva las tareas y los miembros del proyecto.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'integer',
+              minimum: 1,
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['nuevo_propietario_id'],
+                additionalProperties: false,
+                properties: {
+                  nuevo_propietario_id: {
+                    type: 'integer',
+                    minimum: 1,
+                    example: 2,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Propiedad transferida.' },
+          400: { description: 'Datos inválidos.' },
+          401: { description: 'Autenticación requerida.' },
+          403: { description: 'Permiso de administrador requerido.' },
+          404: { description: 'Proyecto o usuario no encontrado.' },
+          409: { description: 'El usuario ya es propietario.' },
+          500: { description: 'Error interno.' },
+        },
+      },
+    },
   },
 };

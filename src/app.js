@@ -8,6 +8,7 @@ import { swaggerDocument } from './swagger/swagger.js';
 import authRoutes from './routes/authRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 
 //Instancia principal de la aplicación Express.
 const app = express();
@@ -23,6 +24,7 @@ app.use(express.json());
 
 // Agrupa los endpoints de autenticación.
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Endpoints protegidos para gestionar proyectos.
 app.use('/api/proyectos', projectRoutes);
